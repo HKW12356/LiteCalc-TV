@@ -13,41 +13,42 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: 下载项目源码
-        uses: actions/checkout@v4
+      - name: 获取项目文件
+        uses: actions/checkout@v5
 
-      - name: 安装 Java
-        uses: actions/setup-java@v4
+      - name: 安装 Java 17
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: 安装 Android SDK
+      - name: 安装 Android 工具
         uses: android-actions/setup-android@v3
 
-      - name: 安装 Android 35 编译组件
+      - name: 安装 Android 35
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: 配置 Gradle
+      - name: 准备 Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: 检查项目位置
+      - name: 自动寻找项目目录
+        shell: bash
         run: |
           if [ -f settings.gradle ]; then
-            echo "PROJECT_DIR=." >> $GITHUB_ENV
+            echo "PROJECT_DIR=." >> "$GITHUB_ENV"
           elif [ -f LiteCalc/settings.gradle ]; then
-            echo "PROJECT_DIR=LiteCalc" >> $GITHUB_ENV
+            echo "PROJECT_DIR=LiteCalc" >> "$GITHUB_ENV"
           else
-            echo "找不到 Android 项目配置文件"
+            echo "错误：找不到 settings.gradle"
             exit 1
           fi
 
       - name: 编译 APK
-        run: cd "$PROJECT_DIR" && gradle assembleDebug --no-daemon
+        run: gradle -p "$PROJECT_DIR" assembleDebug --no-daemon
 
-      - name: 保存 APK
+      - name: 保存 APK 文件
         uses: actions/upload-artifact@v4
         with:
           name: LiteCalc-APK
@@ -55,7 +56,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: 发布 APK 到发行页面
+      - name: 发布到发行页面
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
