@@ -1,0 +1,64 @@
+name: LiteCalc APK Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 下载项目源码
+        uses: actions/checkout@v4
+
+      - name: 安装 Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 安装 Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 安装 Android 35 编译组件
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: 配置 Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: 检查项目位置
+        run: |
+          if [ -f settings.gradle ]; then
+            echo "PROJECT_DIR=." >> $GITHUB_ENV
+          elif [ -f LiteCalc/settings.gradle ]; then
+            echo "PROJECT_DIR=LiteCalc" >> $GITHUB_ENV
+          else
+            echo "找不到 Android 项目配置文件"
+            exit 1
+          fi
+
+      - name: 编译 APK
+        run: cd "$PROJECT_DIR" && gradle assembleDebug --no-daemon
+
+      - name: 保存 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiteCalc-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: 发布 APK 到发行页面
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: LiteCalc ${{ github.ref_name }}
+          generate_release_notes: true
+          files: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
